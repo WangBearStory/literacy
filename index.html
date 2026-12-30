@@ -6,8 +6,8 @@
 <title>우지의 탐정 수첩</title>
 <meta name="apple-mobile-web-app-title" content="우지의 탐정 수첩">
 <meta name="application-name" content="우지의 탐정 수첩">
-<meta name="claude:search" content="초등학교 1학년을 위한 매일 문해력 퀴즈입니다. 짧은 글과 움직이는 이모지 이야기를 보고 하루에 객관식 30문제를 10문제씩 세 묶음으로 풀며, 다 풀면 다음 날 새 문제가 열립니다. 이번 주에 푼 문제와 맞힌 문제 수를 보여 주고 결과를 복사해 보낼 수 있습니다. 읽기 이해, 독해 연습, 어린이 국어 학습지.">
-<meta name="description" content="초등 1학년 매일 문해력 문제 30개">
+<meta name="claude:search" content="초등학교 1학년을 위한 매일 문해력 퀴즈입니다. 짧은 글과 움직이는 이모지 이야기를 보고 하루에 객관식 20문제를 10문제씩 두 묶음으로 풀며, 다 풀면 다음 날 새 문제가 열립니다. 이번 주에 푼 문제와 맞힌 문제 수를 보여 주고 결과를 복사해 보낼 수 있습니다. 읽기 이해, 독해 연습, 어린이 국어 학습지.">
+<meta name="description" content="초등 1학년 매일 문해력 문제 20개">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='88'>🔎</text></svg>">
 <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
 <style>
@@ -356,11 +356,11 @@ function logic(n){const r=rng(n*104729+11),N=shuf(NAMES,r).slice(0,3).map(call);
   const[x,y,z]=shuf(THINGS[Math.floor(r()*THINGS.length)],r);
   return{kind:"단서 탐정",e:"🕵️",t:"누가 무엇을 골랐을까?",p:[`세 친구가 ${x}, ${y}, ${z} 중에서 하나씩, 서로 다른 것을 골랐습니다.`,`${N[0]}는 ${eul(x)} 골랐습니다.`,`${N[1]}는 ${eul(y)} 고르지 않았습니다.`],
     q:`${N[2]}가 고른 것은 무엇인가요?`,o:[y,x,z],ev:2,x:`${N[1]}는 남은 것 중 ${eul(z)} 골랐어요. 그래서 ${N[2]}는 ${y}${last(y)?"이에요":"예요"}.`}}
-/* 하루 30문제 = 10문제 묶음 3개. 묶음마다 게임 글(포켓몬·마인크래프트·로블록스가 하루에 하나씩) 3, 움직이는 이야기 2, 세상 글 3, 낱말 1, 추리 1.
+/* 하루 20문제 = 10문제 묶음 2개. 묶음마다 게임 글 3(세 게임 중 하루에 둘, 사흘에 한 번씩 돌아가며 쉰다), 움직이는 이야기 2, 세상 글 3, 낱말 1, 추리 1.
  D: days/날짜.json 에서 읽은 그날의 새 글. 있으면 첫 묶음에 쓰고, 나머지는 문제 은행에서 뽑는다 */
-const ROUNDS=3,TOTAL=ROUNDS*10,GN=["포켓몬","마인크래프트","로블록스"],GB=GN.map(x=>GAME.filter(g=>g.t.startsWith(x)));
-function build(n,D){const out=[];let order=shuf([0,1,2],rng(n*613+7)),talk;
-  if(D){const g0=GN.findIndex(x=>D.game.t.startsWith(x));if(g0>=0)order=[g0,...order.filter(x=>x!==g0)]}
+const ROUNDS=2,TOTAL=ROUNDS*10,NTH=["첫째","둘째","셋째"],GN=["포켓몬","마인크래프트","로블록스"],GB=GN.map(x=>GAME.filter(g=>g.t.startsWith(x)));
+function build(n,D){const out=[];let order=shuf([0,1,2].filter(x=>x!==n%3),rng(n*613+7)),talk;
+  if(D){const g0=GN.findIndex(x=>D.game.t.startsWith(x));if(g0>=0)order=[g0,...shuf([0,1,2].filter(x=>x!==g0),rng(n*613+7))]}
   const story=(s,kind)=>s.q.forEach(q=>out.push({kind,e:s.e,t:s.t,p:s.p,q:q[0],o:q.slice(1,4),ev:q[4],x:q[5]}));
   for(let k=0;k<ROUNDS;k++){const m=n*ROUNDS+k,d=D&&k===0,g=d?D.game:pick(GB[order[k]],n,31+order[k]),l=d?D.life:pick(LIFE,m,57),c=d?D.clip:pick(CLIPS,m,83),w=d?D.word:pick(WORDS,m,97);
     story(g,"게임 이야기");
@@ -421,16 +421,16 @@ async function start(){if(starting)return;starting=true;inParent=false;if(!today
   pullWeek().then(()=>{if(document.getElementById("wk"))home()})}
 function weekHtml(){return`<div class="week">${weekOf(0).map(d=>{const r=rec(dk(d)).r;return`<div class="day ${dk(d)===todayKey?"today":""}">${"일월화수목금토"[d.getDay()]}<b>${r?ones(r)+"/"+r.length:"·"}</b></div>`}).join("")}</div>`}
 function stop(){clearTimeout(timer);hush();playId++}
-function home(){stop();const r=rec(todayKey).r,done=r.length>=TOTAL,s=sum(weekOf(0)),b=Math.min(ROUNDS-1,Math.floor(r.length/10))*10,nth=["첫째","둘째","셋째"][b/10];
+function home(){stop();const r=rec(todayKey).r,done=r.length>=TOTAL,s=sum(weekOf(0)),b=Math.min(ROUNDS-1,Math.floor(r.length/10))*10,nth=NTH[b/10];
   $.innerHTML=`<p class="sub" style="margin:8px 0 0">${today.getMonth()+1}월 ${today.getDate()}일 ${"일월화수목금토"[today.getDay()]}요일</p><h1>우지의 탐정 수첩</h1>
   <section class="card">${done?`<h2>오늘 문제를 모두 풀었어요!</h2><p class="score jua">${ones(r)}<span style="font-size:28px"> / ${TOTAL}</span></p><p>새 문제 ${TOTAL}개는 내일 열려요.</p><div class="msg"><b>오늘의 말하기</b><br>${set.talk}</div>`
-  :`<h2>${!r?`오늘의 문제 ${TOTAL}개가 도착했어요`:r.length%10?`${r.length}문제 풀었어요. 이어서 해 볼까요?`:`${["","첫째","둘째"][r.length/10]} 묶음 끝! ${TOTAL}문제 중 ${r.length}문제를 풀었어요`}</h2>
-  <p class="sub" style="margin:0">${nth} 묶음 (10문제씩 세 묶음)</p><p>${set.qs[b].e} ${set.qs[b].t}<br>🎬 ${set.qs[b+3].t}<br>${set.qs[b+5].e} ${set.qs[b+5].t}</p><button class="go" id="go">${!r?"탐정 시작!":r.length%10?"이어서 풀기":nth+" 묶음 시작!"}</button>`}</section>
+  :`<h2>${!r?`오늘의 문제 ${TOTAL}개가 도착했어요`:r.length%10?`${r.length}문제 풀었어요. 이어서 해 볼까요?`:`${NTH[r.length/10-1]} 묶음 끝! ${TOTAL}문제 중 ${r.length}문제를 풀었어요`}</h2>
+  <p class="sub" style="margin:0">${nth} 묶음 (10문제씩 ${["","한","두","세"][ROUNDS]} 묶음)</p><p>${set.qs[b].e} ${set.qs[b].t}<br>🎬 ${set.qs[b+3].t}<br>${set.qs[b+5].e} ${set.qs[b+5].t}</p><button class="go" id="go">${!r?"탐정 시작!":r.length%10?"이어서 풀기":nth+" 묶음 시작!"}</button>`}</section>
   <section class="card" id="wk"><h2>이번 주 기록</h2>${weekHtml()}<p style="margin:14px 0 0">푼 문제 <b>${s.n}개</b>, 한 번에 맞힌 문제 <b>${s.c}개</b></p></section>`;
   const on=(i,f)=>{const b=document.getElementById(i);if(b)b.onclick=f};on("go",quiz)}
 function fresh(){if(dk(new Date())!==todayKey){start();return false}return true}
 function quiz(){stop();if(!fresh())return;const r=rec(todayKey).r,i=r.length;if(i>=TOTAL)return home();const q=set.qs[i],b=i-i%10,seen=q.clip&&clipSeen===q.clip.t;
-  $.innerHTML=`<div class="row" style="justify-content:space-between"><button class="small" id="home">처음 화면</button><span class="jua">${["첫째","둘째","셋째"][b/10]} 묶음 · ${i+1} / ${TOTAL}</span></div>
+  $.innerHTML=`<div class="row" style="justify-content:space-between"><button class="small" id="home">처음 화면</button><span class="jua">${NTH[b/10]} 묶음 · ${i+1} / ${TOTAL}</span></div>
   <div class="bar" aria-hidden="true">${[...Array(10).keys()].map(k=>b+k).map(k=>`<i class="${k<i?(r[k]==="1"?"y":"n"):k===i?"now":""}"></i>`).join("")}</div>
   <section class="card"><p class="sub">${q.kind}</p><h2>${q.e} ${q.t}</h2>${q.p?`<p class="text">${q.p.map(s=>`<span>${s}</span>`).join(" ")}</p>`:""}
   ${q.clip?`<div class="stage" id="stage"></div><p class="cap" id="cap"></p><button class="go" id="play">▶ 이야기 보기</button>`:`<button class="small" id="read">🔊 읽어 주기</button>`}</section>
