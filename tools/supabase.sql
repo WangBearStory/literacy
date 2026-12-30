@@ -8,7 +8,7 @@ create table if not exists public.family (
 );
 create table if not exists public.days (
   day date primary key,
-  r text not null default '' check (r ~ '^[01]{0,10}$'), -- 푼 순서대로 1=한 번에 맞힘, 0=아님
+  r text not null default '' check (r ~ '^[01]{0,30}$'), -- 푼 순서대로 1=한 번에 맞힘, 0=아님
   w int,                                                 -- 첫 시도를 틀린 문제 번호
   gen int not null default 0,                            -- 부모가 지울 때마다 1 증가
   updated_at timestamptz not null default now()
@@ -47,7 +47,7 @@ create or replace function public.lq_save(p_code text, p_day date, p_r text, p_w
 language plpgsql security definer set search_path = public, extensions as $$
 declare today date := (now() at time zone 'Asia/Seoul')::date; cur days;
 begin
-  if p_r is null or p_r !~ '^[01]{0,10}$' or abs(p_day - today) > 1 then return null; end if;
+  if p_r is null or p_r !~ '^[01]{0,30}$' or abs(p_day - today) > 1 then return null; end if;
   select * into cur from days where day = p_day;
   if not found then
     insert into days (day, r, w) values (p_day, p_r, p_w) on conflict (day) do nothing;

@@ -35,6 +35,7 @@ function check(file) {
     const s = d[k];
     if (!s || typeof s !== "object") { bad(`${k} 없음`); continue; }
     str(s.e, `${k}.e`, 4); title(s.t, `${k}.t`); str(s.talk, `${k}.talk`, 45);
+    if (k === "game" && !/^(포켓몬|마인크래프트|로블록스): /.test(String(s.t))) bad(`game.t: "포켓몬: ", "마인크래프트: ", "로블록스: " 중 하나로 시작해야 함`);
     if (!Array.isArray(s.p) || s.p.length < 4 || s.p.length > 6) bad(`${k}.p: 문장은 4~6개`);
     else s.p.forEach((x, i) => str(x, `${k}.p[${i}]`, 48));
     if (!Array.isArray(s.q) || s.q.length !== 3) { bad(`${k}.q: 문제는 3개`); continue; }
