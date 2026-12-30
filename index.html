@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>오늘의 글 탐정</title>
+<title>우지의 탐정 수첩</title>
+<meta name="apple-mobile-web-app-title" content="우지의 탐정 수첩">
+<meta name="application-name" content="우지의 탐정 수첩">
 <meta name="claude:search" content="초등학교 1학년을 위한 매일 문해력 퀴즈입니다. 짧은 글과 움직이는 이모지 이야기를 보고 하루에 객관식 10문제를 풀며, 다 풀면 다음 날 새 문제가 열립니다. 이번 주에 푼 문제와 맞힌 문제 수를 보여 주고 결과를 복사해 보낼 수 있습니다. 읽기 이해, 독해 연습, 어린이 국어 학습지.">
 <meta name="description" content="초등 1학년 매일 문해력 문제 10개">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='88'>🔎</text></svg>">
@@ -306,7 +308,7 @@ async function start(){if(starting)return;starting=true;inParent=false;if(!today
 function weekHtml(){return`<div class="week">${weekOf(0).map(d=>{const r=rec(dk(d)).r;return`<div class="day ${dk(d)===todayKey?"today":""}">${"일월화수목금토"[d.getDay()]}<b>${r?ones(r)+"/"+r.length:"·"}</b></div>`}).join("")}</div>`}
 function stop(){clearTimeout(timer);hush();playId++}
 function home(){stop();const r=rec(todayKey).r,done=r.length>=10,s=sum(weekOf(0));
-  $.innerHTML=`<p class="sub" style="margin:8px 0 0">${today.getMonth()+1}월 ${today.getDate()}일 ${"일월화수목금토"[today.getDay()]}요일</p><h1>오늘의 글 탐정</h1>
+  $.innerHTML=`<p class="sub" style="margin:8px 0 0">${today.getMonth()+1}월 ${today.getDate()}일 ${"일월화수목금토"[today.getDay()]}요일</p><h1>우지의 탐정 수첩</h1>
   <section class="card">${done?`<h2>오늘 문제를 모두 풀었어요!</h2><p class="score jua">${ones(r)}<span style="font-size:28px"> / 10</span></p><p>새 문제 10개는 내일 열려요.</p><div class="msg"><b>오늘의 말하기</b><br>${set.talk}</div>`
   :`<h2>${r?`${r.length}문제 풀었어요. 이어서 해 볼까요?`:"오늘의 문제 10개가 도착했어요"}</h2><p>${set.qs[0].e} ${set.qs[0].t}<br>🎬 ${set.qs[3].t}<br>${set.qs[5].e} ${set.qs[5].t}</p><button class="go" id="go">${r?"이어서 풀기":"탐정 시작!"}</button>`}</section>
   <section class="card" id="wk"><h2>이번 주 기록</h2>${weekHtml()}<p style="margin:14px 0 0">푼 문제 <b>${s.n}개</b>, 한 번에 맞힌 문제 <b>${s.c}개</b></p></section>`;

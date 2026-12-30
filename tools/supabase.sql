@@ -1,4 +1,4 @@
--- 오늘의 글 탐정: 서버 기록 저장소 (Supabase SQL Editor 에서 한 번 실행)
+-- 우지의 탐정 수첩: 서버 기록 저장소 (Supabase SQL Editor 에서 한 번 실행)
 -- 테이블은 직접 읽고 쓸 수 없고(RLS, 정책 없음) 아래 함수로만 드나든다.
 -- 풀이 기록 읽기와 덧붙이기는 코드 없이 열려 있고(p_code 는 쓰지 않음), 기록 지우기만 가족 코드가 필요하다.
 create table if not exists public.family (
