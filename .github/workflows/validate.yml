@@ -1,0 +1,16 @@
+name: 글 형식 검사
+on:
+  pull_request:
+    paths: ["days/**", "tools/**"]
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          shopt -s nullglob
+          files=(days/*.json)
+          node tools/validate.mjs tools/example-day.json "${files[@]}"
