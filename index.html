@@ -330,8 +330,13 @@ function play(c){stop();const id=playId,pl=document.getElementById("play"),cap=d
     setTimeout(()=>{min=true;next()},4200);timer=setTimeout(()=>{min=spoken=true;next()},8000);
     say(s[2],()=>{spoken=true;next()})};step()}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)fresh();else hush()});
-setInterval(()=>{if(dk(new Date())!==todayKey&&!document.querySelector(".opts"))start()},30000);
-start();
+setInterval(()=>{if(todayKey&&dk(new Date())!==todayKey&&!document.querySelector(".opts"))start()},30000);
+/* 부모님용: 주소 끝에 ?reset 을 붙여 열면 이 기기의 오늘 기록만 지울 수 있다 */
+function resetScreen(){const back=()=>{history.replaceState(null,"",location.pathname);start()},n=rec(dk(new Date())).r.length;
+  $.innerHTML=`<h1>오늘 기록 지우기</h1><section class="card"><h2>부모님용 화면이에요</h2><p>이 기기에서 오늘 푼 ${n}문제의 기록을 지우고 1번부터 다시 시작합니다. 다른 날의 기록은 그대로 둡니다.</p><div class="row"><button class="go" id="yes">오늘 기록 지우기</button><button id="no">그만두기</button></div></section>`;
+  document.getElementById("yes").onclick=()=>{const d=load();delete d[dk(new Date())];save(d);try{localStorage.removeItem(DAYKEY)}catch(e){}back()};
+  document.getElementById("no").onclick=back}
+if(new URLSearchParams(location.search).has("reset"))resetScreen();else start();
 </script>
 </body>
 </html>
