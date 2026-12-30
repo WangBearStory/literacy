@@ -266,6 +266,9 @@ function weekOf(off){const t=new Date(),a=[];for(let i=0;i<7;i++)a.push(new Date
 function sum(days){let n=0,c=0,d=0;days.forEach(x=>{const r=rec(dk(x)).r;n+=r.length;c+=ones(r);if(r.length)d++});return{n,c,d}}
 function report(off){const w=weekOf(off),s=sum(w),f=d=>`${d.getMonth()+1}/${d.getDate()}`;
   return`🔎 글 탐정 주간 결과 (${f(w[0])}~${f(w[6])})\n푼 문제: ${s.n}개\n맞힌 문제: ${s.c}개${s.n?` (${Math.round(s.c/s.n*100)}%)`:""}\n공부한 날: ${s.d}일\n\n`+w.filter(d=>rec(dk(d)).r).map(d=>`${"일월화수목금토"[d.getDay()]} ${ones(rec(dk(d)).r)}/${rec(dk(d)).r.length}`).join(" · ")}
+/* 열 번째 문제를 마치고 '결과 보기'를 누르는 그 순간에 공유 창을 연다. 공유 창은 사람이 누른 직후에만 열 수 있고, 받는 사람은 그 창에서 골라야 한다 */
+function dayReport(){const r=rec(todayKey).r;return`🔎 글 탐정 ${today.getMonth()+1}/${today.getDate()}(${"일월화수목금토"[today.getDay()]}) 결과\n10문제 중 ${ones(r)}개를 한 번에 맞혔어요.`+(today.getDay()===6?"\n\n"+report(0):"")}
+function autoShare(){if(!navigator.share)return;try{navigator.share({text:dayReport()}).catch(()=>{})}catch(e){}}
 async function send(off){const text=report(off),m=document.getElementById("sent");
   if(navigator.share){try{await navigator.share({text});return}catch(e){if(e.name==="AbortError")return}}
   try{await navigator.clipboard.writeText(text);m.textContent="결과를 복사했어요. 카카오톡 대화창에 붙여 넣으세요."}
@@ -316,7 +319,7 @@ function quiz(){stop();if(!fresh())return;const r=rec(todayKey).r,i=r.length;if(
     btns.forEach((x,j)=>{x.disabled=true;if(q.o[j]===q.a)x.className="ok";else if(x===b)x.className="no"});
     const d=load(),e=d[todayKey]||{r:""},first=ok&&tries===1&&e.w!==i;if(e.r.length===i){e.r+=first?"1":"0";d[todayKey]=e;save(d)}
     msg.className="msg"+(ok?" good":"");msg.innerHTML=`<b>${ok?(first?"딩동댕! 한 번에 찾았어요.":"잘 찾았어요!"):"정답을 함께 볼까요?"}</b><br>${q.x}<div style="margin-top:12px"><button class="go" id="next">${i===9?"결과 보기":"다음 문제"}</button></div>`;
-    const nx=document.getElementById("next");nx.onclick=()=>{quiz();scrollTo(0,0)};nx.focus({preventScroll:true});msg.scrollIntoView({block:"nearest",behavior:"smooth"})})}
+    const nx=document.getElementById("next");nx.onclick=()=>{if(i===9)autoShare();quiz();scrollTo(0,0)};nx.focus({preventScroll:true});msg.scrollIntoView({block:"nearest",behavior:"smooth"})})}
 function scene(s,still){const st=document.getElementById("stage");st.style.background=s[0];
   st.innerHTML=`<div class="ground" style="background:${s[1]}"></div>`+s[3].map(e=>`<div class="e ${still?"":"a-"+e[4]}" style="left:${e[1]}%;top:${e[2]}%;font-size:${e[3]}cqw"><span>${e[0]}</span></div>`).join("")}
 let playId=0;
