@@ -64,6 +64,10 @@ button.small{font-size:17px;min-height:44px;padding:8px 14px}
 @keyframes pop{from{transform:scale(0)}}
 @media (prefers-reduced-motion:reduce){.stage .e span{animation:none!important}}
 .score{font-size:58px;line-height:1.1}
+input{font:inherit;color:var(--ink);padding:10px 14px;border:2px solid var(--ink);border-radius:12px;min-height:52px;flex:1;min-width:0;background:#fff}
+input:focus-visible{outline:4px solid var(--gold);outline-offset:2px}
+.log{display:grid;grid-template-columns:1fr auto auto;gap:6px 18px;font-size:18px}
+.log b{font-weight:600}.log .h{color:var(--sub);font-size:15px}
 @media(max-width:480px){h1{font-size:33px}.card{padding:16px}.text{font-size:21px}}
 </style>
 </head>
@@ -274,6 +278,24 @@ async function send(off){const text=report(off),m=document.getElementById("sent"
   try{await navigator.clipboard.writeText(text);m.textContent="결과를 복사했어요. 카카오톡 대화창에 붙여 넣으세요."}
   catch(e){m.textContent=text;m.style.whiteSpace="pre-line"}}
 
+/* ───────── 서버 기록 (Supabase) ─────────
+ 가족 코드를 넣어 연결한 기기는 기록을 서버에 저장한다. 서버는 덧붙이기만 받으므로 한 번 푼 답은 어느 기기에서도 바꿀 수 없다.
+ SBKEY 는 공개용 키다. 테이블은 직접 읽고 쓸 수 없고 tools/supabase.sql 의 함수로만 드나든다. */
+const SB="https://rxqnjvcvbgfrjzgwttfn.supabase.co/rest/v1/rpc/",SBKEY="sb_publishable_gU5guujwCjc-mc7LrAC5Eg_kT4t-PBR",CODEKEY=KEY+"-code";
+function famCode(){try{return localStorage.getItem(CODEKEY)||""}catch(e){return""}}
+async function rpc(fn,args){try{const a=new AbortController();setTimeout(()=>a.abort(),5000);
+  const r=await fetch(SB+fn,{method:"POST",signal:a.signal,headers:{apikey:SBKEY,"Content-Type":"application/json"},body:JSON.stringify(args)});
+  return r.ok?await r.json():undefined}catch(e){return undefined}}
+function adopt(k,s){const e=rec(k);if(s.r===e.r&&s.g===(e.g||0))return;const d=load();if(s.r||s.g||s.w!=null){d[k]={r:s.r,g:s.g};if(s.w!=null)d[k].w=s.w}else delete d[k];save(d)}
+function push(k){const c=famCode(),e=rec(k);return c?rpc("lq_save",{p_code:c,p_day:k,p_r:e.r,p_w:e.w??null,p_g:e.g||0}):Promise.resolve()}
+/* 서버가 기준이다. 이 기기가 서버 기록을 그대로 이어서 더 푼 경우에만 올리고, 그 밖에는(다른 기기가 더 풀었거나 부모가 지웠으면) 서버 것을 따른다 */
+const ahead=(e,s)=>s.g===(e.g||0)&&e.r.length>s.r.length&&e.r.startsWith(s.r);
+async function pull(k){if(!famCode())return;const s=await rpc("lq_get",{p_code:famCode(),p_day:k});if(!s)return;
+  if(ahead(rec(k),s)){const t=await push(k);if(t&&!ahead(rec(k),t))adopt(k,t)}else adopt(k,s)}
+function sync(k){push(k).then(t=>{if(t&&!ahead(rec(k),t))adopt(k,t)})}
+async function pullWeek(){if(!famCode())return;const w=[...weekOf(-1),...weekOf(0)],s=await rpc("lq_range",{p_code:famCode(),p_from:dk(w[0]),p_to:dk(w[13])});if(!s)return;
+  const d=load();s.forEach(x=>{if(x.day!==todayKey){if(x.r)d[x.day]={r:x.r,g:x.g};else delete d[x.day]}});save(d)}
+
 /* ───────── 소리 ───────── */
 const synth=window.speechSynthesis;
 function say(t,end){if(!synth){return}synth.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="ko-KR";u.rate=.9;if(end)u.onend=end;synth.speak(u)}
@@ -289,8 +311,10 @@ async function dayFile(k){
   if(rec(k).r)return null;
   try{const a=new AbortController();setTimeout(()=>a.abort(),3000);const r=await fetch(`days/${k}.json`,{signal:a.signal,cache:"no-cache"});if(!r.ok)return null;
     const d=await r.json();if(!okDay(d))return null;try{localStorage.setItem(DAYKEY,JSON.stringify({k,d}))}catch(e){}return d}catch(e){return null}}
-let starting=false;
-async function start(){if(starting)return;starting=true;const t=new Date(),k=dk(t),D=await dayFile(k);today=t;todayKey=k;set=build(dn(t),D);clipSeen=false;starting=false;home()}
+let starting=false,inParent=false;
+async function start(){if(starting)return;starting=true;inParent=false;if(!todayKey)$.innerHTML=`<p class="sub">문제를 가져오는 중이에요…</p>`;
+  const t=new Date(),k=dk(t);await pull(k);const D=await dayFile(k);today=t;todayKey=k;set=build(dn(t),D);clipSeen=false;starting=false;home();
+  pullWeek().then(()=>{if(document.getElementById("s0"))home()})}
 function weekHtml(){return`<div class="week">${weekOf(0).map(d=>{const r=rec(dk(d)).r;return`<div class="day ${dk(d)===todayKey?"today":""}">${"일월화수목금토"[d.getDay()]}<b>${r?ones(r)+"/"+r.length:"·"}</b></div>`}).join("")}</div>`}
 function stop(){clearTimeout(timer);hush();playId++}
 function home(){stop();const r=rec(todayKey).r,done=r.length>=10,s=sum(weekOf(0)),p=sum(weekOf(-1)),sat=today.getDay()===6;
@@ -299,8 +323,9 @@ function home(){stop();const r=rec(todayKey).r,done=r.length>=10,s=sum(weekOf(0)
   :`<h2>${r?`${r.length}문제 풀었어요. 이어서 해 볼까요?`:"오늘의 문제 10개가 도착했어요"}</h2><p>${set.qs[0].e} ${set.qs[0].t}<br>🎬 ${set.qs[3].t}<br>${set.qs[5].e} ${set.qs[5].t}</p><button class="go" id="go">${r?"이어서 풀기":"탐정 시작!"}</button>`}</section>
   <section class="card"><h2>이번 주 기록</h2>${weekHtml()}<p style="margin:14px 0">푼 문제 <b>${s.n}개</b>, 한 번에 맞힌 문제 <b>${s.c}개</b></p>
   ${sat?`<p>토요일이에요! 이번 주 결과를 가족에게 보내 주세요.</p>`:""}
-  <div class="row"><button class="${sat?"kakao":"small"}" id="s0">이번 주 결과 보내기</button>${p.n?`<button class="small" id="s1">지난주 결과 보내기</button>`:""}</div><p class="sub" id="sent" role="status" style="margin:10px 0 0"></p></section>`;
-  const on=(i,f)=>{const b=document.getElementById(i);if(b)b.onclick=f};on("go",quiz);on("s0",()=>send(0));on("s1",()=>send(-1))}
+  <div class="row"><button class="${sat?"kakao":"small"}" id="s0">이번 주 결과 보내기</button>${p.n?`<button class="small" id="s1">지난주 결과 보내기</button>`:""}</div><p class="sub" id="sent" role="status" style="margin:10px 0 0"></p></section>
+  <p class="sub row" style="justify-content:center"><span>${famCode()?"기록이 서버에 저장돼요":"기록이 이 기기에만 저장돼요"}</span><button class="small" id="par">부모님 화면</button></p>`;
+  const on=(i,f)=>{const b=document.getElementById(i);if(b)b.onclick=f};on("go",quiz);on("s0",()=>send(0));on("s1",()=>send(-1));on("par",parent)}
 function fresh(){if(dk(new Date())!==todayKey){start();return false}return true}
 function quiz(){stop();if(!fresh())return;const r=rec(todayKey).r,i=r.length;if(i>=10)return home();const q=set.qs[i];
   $.innerHTML=`<div class="row" style="justify-content:space-between"><button class="small" id="home">처음 화면</button><span class="jua">${i+1} / 10</span></div>
@@ -315,9 +340,9 @@ function quiz(){stop();if(!fresh())return;const r=rec(todayKey).r,i=r.length;if(
   btns.forEach((b,k)=>b.onclick=()=>{const ok=q.o[k]===q.a;tries++;
     const sp=document.querySelectorAll(".text span");if(q.ev!=null&&sp[q.ev])sp[q.ev].classList.add("ev");
     if(!ok&&tries<2){b.className="no";b.disabled=true;msg.className="msg";msg.innerHTML=q.clip?"아쉬워요! 이야기를 다시 보고 한 번 더 골라 봐요.":q.p?"아쉬워요! 노란색 문장을 다시 읽고 한 번 더 골라 봐요.":"아쉬워요! 문장에 넣어 읽어 보고 한 번 더 골라 봐요.";
-      const d0=load(),e0=d0[todayKey]||{r:""};e0.w=i;d0[todayKey]=e0;save(d0);return}   /* 틀린 첫 시도를 바로 기록: 나갔다 와도 '한 번에 맞힘'이 되지 않는다 */
+      const d0=load(),e0=d0[todayKey]||{r:""};e0.w=i;d0[todayKey]=e0;save(d0);sync(todayKey);return}   /* 틀린 첫 시도를 바로 기록: 나갔다 와도 '한 번에 맞힘'이 되지 않는다 */
     btns.forEach((x,j)=>{x.disabled=true;if(q.o[j]===q.a)x.className="ok";else if(x===b)x.className="no"});
-    const d=load(),e=d[todayKey]||{r:""},first=ok&&tries===1&&e.w!==i;if(e.r.length===i){e.r+=first?"1":"0";d[todayKey]=e;save(d)}
+    const d=load(),e=d[todayKey]||{r:""},first=ok&&tries===1&&e.w!==i;if(e.r.length===i){e.r+=first?"1":"0";d[todayKey]=e;save(d);sync(todayKey)}
     msg.className="msg"+(ok?" good":"");msg.innerHTML=`<b>${ok?(first?"딩동댕! 한 번에 찾았어요.":"잘 찾았어요!"):"정답을 함께 볼까요?"}</b><br>${q.x}<div style="margin-top:12px"><button class="go" id="next">${i===9?"결과 보기":"다음 문제"}</button></div>`;
     const nx=document.getElementById("next");nx.onclick=()=>{if(i===9)autoShare();quiz();scrollTo(0,0)};nx.focus({preventScroll:true});msg.scrollIntoView({block:"nearest",behavior:"smooth"})})}
 function scene(s,still){const st=document.getElementById("stage");st.style.background=s[0];
@@ -329,14 +354,40 @@ function play(c){stop();const id=playId,pl=document.getElementById("play"),cap=d
     const next=()=>{if(!gone&&min&&spoken&&id===playId){gone=true;clearTimeout(timer);step()}};
     setTimeout(()=>{min=true;next()},4200);timer=setTimeout(()=>{min=spoken=true;next()},8000);
     say(s[2],()=>{spoken=true;next()})};step()}
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)fresh();else hush()});
-setInterval(()=>{if(todayKey&&dk(new Date())!==todayKey&&!document.querySelector(".opts"))start()},30000);
-/* 부모님용: 주소 끝에 ?reset 을 붙여 열면 이 기기의 오늘 기록만 지울 수 있다 */
-function resetScreen(){const back=()=>{history.replaceState(null,"",location.pathname);start()},n=rec(dk(new Date())).r.length;
-  $.innerHTML=`<h1>오늘 기록 지우기</h1><section class="card"><h2>부모님용 화면이에요</h2><p>이 기기에서 오늘 푼 ${n}문제의 기록을 지우고 1번부터 다시 시작합니다. 다른 날의 기록은 그대로 둡니다.</p><div class="row"><button class="go" id="yes">오늘 기록 지우기</button><button id="no">그만두기</button></div></section>`;
-  document.getElementById("yes").onclick=()=>{const d=load();delete d[dk(new Date())];save(d);try{localStorage.removeItem(DAYKEY)}catch(e){}back()};
-  document.getElementById("no").onclick=back}
-if(new URLSearchParams(location.search).has("reset"))resetScreen();else start();
+document.addEventListener("visibilitychange",()=>{if(document.hidden)hush();else if(!inParent)fresh()});
+setInterval(()=>{if(todayKey&&!inParent&&dk(new Date())!==todayKey&&!document.querySelector(".opts"))start()},30000);
+/* ───────── 부모님 화면 ─────────
+ 주소 끝에 ?parent 를 붙이거나 첫 화면 아래 버튼으로 연다. 가족 코드는 매번 직접 입력한다(아이 기기에 저장된 코드로는 열리지 않는다) */
+function parent(){stop();inParent=true;
+  const back=()=>{history.replaceState(null,"",location.pathname);start()};
+  $.innerHTML=`<h1>부모님 화면</h1><section class="card"><h2>가족 코드</h2>
+  <p>맨 처음 여기에 넣는 코드가 우리 가족 코드로 정해집니다. 6자 이상으로, 아이가 모르는 것으로 정해 주세요.</p>
+  <form id="pf" class="row"><input id="pc" type="password" autocomplete="off" aria-label="가족 코드" minlength="6" required><button class="go">확인</button><button type="button" id="pb">돌아가기</button></form>
+  <p class="sub" id="pm" role="status" style="margin:10px 0 0"></p></section>`;
+  document.getElementById("pb").onclick=back;
+  document.getElementById("pf").onsubmit=async ev=>{ev.preventDefault();const code=document.getElementById("pc").value,m=document.getElementById("pm");m.textContent="확인하는 중이에요…";
+    const res=await rpc("lq_join",{p_code:code});
+    if(res==="ok")records(code,back);else m.textContent=res==="wrong"?"가족 코드가 달라요.":res==="short"?"6자 이상으로 정해 주세요.":"서버에 연결하지 못했어요. 잠시 뒤에 다시 해 주세요."}}
+async function records(code,back){const t=new Date(),tk=dk(t),from=new Date(t.getFullYear(),t.getMonth(),t.getDate()-27);
+  const rows=(await rpc("lq_range",{p_code:code,p_from:dk(from),p_to:tk}))||[],by={};rows.forEach(x=>by[x.day]=x.r);
+  const tot=days=>{let n=0,c=0;days.forEach(d=>{const r=by[dk(d)]||"";n+=r.length;c+=ones(r)});return`${n}문제 중 ${c}개`},linked=famCode()===code;
+  const list=rows.filter(x=>x.r).reverse().map(x=>{const d=new Date(x.day+"T00:00");return`<span>${d.getMonth()+1}월 ${d.getDate()}일 ${"일월화수목금토"[d.getDay()]}요일</span><b>${x.r.length}문제</b><b>${ones(x.r)}개</b>`}).join("");
+  $.innerHTML=`<h1>부모님 화면</h1>
+  <section class="card"><h2>한 번에 맞힌 문제</h2><p>이번 주: <b>${tot(weekOf(0))}</b><br>지난주: <b>${tot(weekOf(-1))}</b></p>
+  ${list?`<div class="log"><span class="h">날짜</span><span class="h">푼 문제</span><span class="h">한 번에 맞힘</span>${list}</div>`:`<p>아직 서버에 저장된 기록이 없어요.</p>`}</section>
+  <section class="card"><h2>이 기기</h2><p>${linked?"이 기기는 아이 기기로 연결되어 있어요. 여기서 푼 기록이 서버에 저장됩니다.":"아이가 문제를 푸는 기기에서만 연결해 주세요. 연결한 기기에서 푼 기록이 서버에 저장됩니다."}</p>
+  <div class="row"><button id="lk">${linked?"이 기기 연결 끊기":"이 기기를 아이 기기로 연결"}</button></div></section>
+  <section class="card"><h2>오늘 기록 지우기</h2><p>오늘 푼 ${(by[tk]||"").length}문제의 기록을 지우고 1번부터 다시 풀게 합니다. 다른 날의 기록은 그대로 둡니다.</p>
+  <div class="row"><button id="rs">오늘 기록 지우기</button></div><p class="sub" id="rm" role="status" style="margin:10px 0 0"></p></section>
+  <button class="go" id="pb">돌아가기</button>`;
+  document.getElementById("pb").onclick=back;
+  document.getElementById("lk").onclick=async()=>{try{if(linked)localStorage.removeItem(CODEKEY);else{localStorage.setItem(CODEKEY,code);await pull(tk)}}catch(e){}records(code,back)};
+  let armed=false;const rs=document.getElementById("rs");
+  rs.onclick=async()=>{if(!armed){armed=true;rs.textContent="한 번 더 누르면 지워요";return}
+    const g=await rpc("lq_reset",{p_code:code,p_day:tk});if(g==null){document.getElementById("rm").textContent="지우지 못했어요. 잠시 뒤에 다시 해 주세요.";return}
+    if(linked){const d=load();delete d[tk];save(d);try{localStorage.removeItem(DAYKEY)}catch(e){}}records(code,back)}}
+const qs0=new URLSearchParams(location.search);
+if(qs0.has("parent")||qs0.has("reset"))parent();else start();
 </script>
 </body>
 </html>
