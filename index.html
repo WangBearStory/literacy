@@ -242,7 +242,8 @@ function logic(n){const r=rng(n*104729+11),N=shuf(NAMES,r).slice(0,3).map(call);
   const[x,y,z]=shuf(THINGS[Math.floor(r()*THINGS.length)],r);
   return{kind:"단서 탐정",e:"🕵️",t:"누가 무엇을 골랐을까?",p:[`세 친구가 ${x}, ${y}, ${z} 중에서 하나씩, 서로 다른 것을 골랐습니다.`,`${N[0]}는 ${eul(x)} 골랐습니다.`,`${N[1]}는 ${eul(y)} 고르지 않았습니다.`],
     q:`${N[2]}가 고른 것은 무엇인가요?`,o:[y,x,z],ev:2,x:`${N[1]}는 남은 것 중 ${eul(z)} 골랐어요. 그래서 ${N[2]}는 ${y}${last(y)?"이에요":"예요"}.`}}
-function build(n){const out=[],g=pick(GAME,n,31),l=pick(LIFE,n,57),c=pick(CLIPS,n,83),w=pick(WORDS,n,97);
+/* D: days/날짜.json 에서 읽은 그날의 새 글. 없으면 위의 문제 은행에서 뽑는다 */
+function build(n,D){const out=[],g=D?D.game:pick(GAME,n,31),l=D?D.life:pick(LIFE,n,57),c=D?D.clip:pick(CLIPS,n,83),w=D?D.word:pick(WORDS,n,97);
   const story=(s,kind)=>s.q.forEach(q=>out.push({kind,e:s.e,t:s.t,p:s.p,q:q[0],o:q.slice(1,4),ev:q[4],x:q[5]}));
   story(g,"게임 이야기");
   c.q.forEach(q=>out.push({kind:"움직이는 이야기",clip:c,t:c.t,e:"🎬",q:q[0],o:q.slice(1,4),x:q[4]}));
@@ -277,7 +278,16 @@ const hush=()=>{if(synth)synth.cancel()};
 
 /* ───────── 화면 ───────── */
 let today,todayKey,set,timer=0,clipSeen=false;
-function start(){today=new Date();todayKey=dk(today);set=build(dn(today));clipSeen=false;home()}
+const DAYKEY=KEY+"-day";
+function okDay(d){try{return [d.game,d.life].every(s=>s.t&&s.p.length&&s.q.length===3&&s.q.every(q=>q.length===6))&&d.clip.s.length>0&&d.clip.q.length===2&&d.clip.q.every(q=>q.length===5)&&d.word.length===5}catch(e){return false}}
+/* 하루 중간에 문제가 바뀌지 않도록, 한 번 읽은 그날 파일은 기기에 보관하고 이미 풀기 시작한 날은 다시 받지 않는다 */
+async function dayFile(k){
+  try{const c=JSON.parse(localStorage.getItem(DAYKEY));if(c&&c.k===k&&okDay(c.d))return c.d}catch(e){}
+  if(rec(k).r)return null;
+  try{const a=new AbortController();setTimeout(()=>a.abort(),3000);const r=await fetch(`days/${k}.json`,{signal:a.signal,cache:"no-cache"});if(!r.ok)return null;
+    const d=await r.json();if(!okDay(d))return null;try{localStorage.setItem(DAYKEY,JSON.stringify({k,d}))}catch(e){}return d}catch(e){return null}}
+let starting=false;
+async function start(){if(starting)return;starting=true;const t=new Date(),k=dk(t),D=await dayFile(k);today=t;todayKey=k;set=build(dn(t),D);clipSeen=false;starting=false;home()}
 function weekHtml(){return`<div class="week">${weekOf(0).map(d=>{const r=rec(dk(d)).r;return`<div class="day ${dk(d)===todayKey?"today":""}">${"일월화수목금토"[d.getDay()]}<b>${r?ones(r)+"/"+r.length:"·"}</b></div>`}).join("")}</div>`}
 function stop(){clearTimeout(timer);hush();playId++}
 function home(){stop();const r=rec(todayKey).r,done=r.length>=10,s=sum(weekOf(0)),p=sum(weekOf(-1)),sat=today.getDay()===6;
@@ -301,10 +311,11 @@ function quiz(){stop();if(!fresh())return;const r=rec(todayKey).r,i=r.length;if(
   let tries=0;const btns=[...document.querySelectorAll(".opts button")],msg=document.getElementById("msg");
   btns.forEach((b,k)=>b.onclick=()=>{const ok=q.o[k]===q.a;tries++;
     const sp=document.querySelectorAll(".text span");if(q.ev!=null&&sp[q.ev])sp[q.ev].classList.add("ev");
-    if(!ok&&tries<2){b.className="no";b.disabled=true;msg.className="msg";msg.innerHTML=q.clip?"아쉬워요! 이야기를 다시 보고 한 번 더 골라 봐요.":q.p?"아쉬워요! 노란색 문장을 다시 읽고 한 번 더 골라 봐요.":"아쉬워요! 문장에 넣어 읽어 보고 한 번 더 골라 봐요.";return}
+    if(!ok&&tries<2){b.className="no";b.disabled=true;msg.className="msg";msg.innerHTML=q.clip?"아쉬워요! 이야기를 다시 보고 한 번 더 골라 봐요.":q.p?"아쉬워요! 노란색 문장을 다시 읽고 한 번 더 골라 봐요.":"아쉬워요! 문장에 넣어 읽어 보고 한 번 더 골라 봐요.";
+      const d0=load(),e0=d0[todayKey]||{r:""};e0.w=i;d0[todayKey]=e0;save(d0);return}   /* 틀린 첫 시도를 바로 기록: 나갔다 와도 '한 번에 맞힘'이 되지 않는다 */
     btns.forEach((x,j)=>{x.disabled=true;if(q.o[j]===q.a)x.className="ok";else if(x===b)x.className="no"});
-    const d=load(),e=d[todayKey]||{r:""};if(e.r.length===i){e.r+=ok&&tries===1?"1":"0";d[todayKey]=e;save(d)}
-    msg.className="msg"+(ok?" good":"");msg.innerHTML=`<b>${ok?(tries===1?"딩동댕! 한 번에 찾았어요.":"잘 찾았어요!"):"정답을 함께 볼까요?"}</b><br>${q.x}<div style="margin-top:12px"><button class="go" id="next">${i===9?"결과 보기":"다음 문제"}</button></div>`;
+    const d=load(),e=d[todayKey]||{r:""},first=ok&&tries===1&&e.w!==i;if(e.r.length===i){e.r+=first?"1":"0";d[todayKey]=e;save(d)}
+    msg.className="msg"+(ok?" good":"");msg.innerHTML=`<b>${ok?(first?"딩동댕! 한 번에 찾았어요.":"잘 찾았어요!"):"정답을 함께 볼까요?"}</b><br>${q.x}<div style="margin-top:12px"><button class="go" id="next">${i===9?"결과 보기":"다음 문제"}</button></div>`;
     const nx=document.getElementById("next");nx.onclick=()=>{quiz();scrollTo(0,0)};nx.focus({preventScroll:true});msg.scrollIntoView({block:"nearest",behavior:"smooth"})})}
 function scene(s,still){const st=document.getElementById("stage");st.style.background=s[0];
   st.innerHTML=`<div class="ground" style="background:${s[1]}"></div>`+s[3].map(e=>`<div class="e ${still?"":"a-"+e[4]}" style="left:${e[1]}%;top:${e[2]}%;font-size:${e[3]}cqw"><span>${e[0]}</span></div>`).join("")}
